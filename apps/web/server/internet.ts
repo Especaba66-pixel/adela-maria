@@ -18,7 +18,7 @@ import { cabinas, crearCitas, profesionalesActivos, profesionalesQueHacen } from
 import { db } from "./db";
 import { avisar } from "./notificaciones";
 import { createHash } from "node:crypto";
-import { apiWhatsapp, envioAutomatico, procesarEventos } from "./whatsapp";
+import { apiWhatsapp, envioAutomatico, fijarWhatsappRemoto, procesarEventos, whatsappEnEnv } from "./whatsapp";
 
 /**
  * Reservas por internet. Las clientas reservan en el servicio de Cloudflare (siempre encendido); el TPV, cuando está
@@ -47,6 +47,7 @@ const estado = globalThis as typeof globalThis & {
   __sincronizando?: Promise<ResultadoSincronizacion>;
   __ultimoWhatsapp?: ResultadoWhatsapp;
   __ultimaAgendaEnviada?: { huella: string; cuando: number };
+  __whatsappRemotoCuando?: number;
 };
 
 export const internetConfigurado = () => Boolean(process.env.RESERVAS_URL && process.env.RESERVAS_CLAVE);
@@ -97,11 +98,28 @@ export function sincronizar(): Promise<ResultadoSincronizacion> {
       r = { ok: false, cuando: new Date(), error: e instanceof Error ? e.message : String(e) };
     }
     estado.__ultimaSincronizacion = r;
+    await cargarWhatsappRemoto();
     if (apiWhatsapp()) estado.__ultimoWhatsapp = await sincronizarWhatsapp();
     estado.__sincronizando = undefined;
     return r;
   })();
   return estado.__sincronizando;
+}
+
+/**
+ * Si el .env no trae WhatsApp, se pide al servicio de reservas la clave de Kapso y el ID del número (al arrancar y luego
+ * cada hora, por si se cambian). Si el servicio aún no lo tiene o falla, se sigue como estaba.
+ */
+async function cargarWhatsappRemoto() {
+  if (whatsappEnEnv()) return;
+  const antes = estado.__whatsappRemotoCuando;
+  if (antes && Date.now() - antes < 3_600_000) return;
+  estado.__whatsappRemotoCuando = Date.now();
+  try {
+    fijarWhatsappRemoto((await llamar("/api/sync/whatsapp/config")) as { kapsoClave?: unknown; numeroId?: unknown });
+  } catch (e) {
+    console.error("WhatsApp (configuración del servicio):", e instanceof Error ? e.message : e);
+  }
 }
 
 /**

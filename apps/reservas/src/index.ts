@@ -11,6 +11,7 @@
  *   POST /api/sync                              el TPV manda tratamientos, horario, cabinas y lo ocupado
  *   GET  /api/sync/whatsapp                     avisos de WhatsApp que el TPV aún no se ha llevado
  *   POST /api/sync/whatsapp                     { hasta }: el TPV ya los tiene; se borran
+ *   GET  /api/sync/whatsapp/config              clave de Kapso e ID del número (así no hay que tocar el .env del TPV)
  *
  * Para Meta (firmado con el secreto de la app):
  *   GET  /api/whatsapp                          alta del webhook
@@ -36,6 +37,12 @@ export interface Env {
    * webhook lleva esta clave («/api/whatsapp?clave=…»).
    */
   WA_CLAVE_KAPSO?: string;
+  /**
+   * Clave de la API de Kapso e ID del número, para que el TPV los coja de aquí al sincronizar (con su clave) en vez de
+   * tenerlos escritos en su .env. Así se activa o cambia sin conectarse al TPV.
+   */
+  WA_KAPSO_CLAVE_TPV?: string;
+  WA_NUMERO_ID?: string;
 }
 
 /** Reservas por hora desde una misma conexión (frena el abuso). */
@@ -74,6 +81,8 @@ async function enrutar(req: Request, url: URL, env: Env): Promise<Response> {
     // Solo el TPV (con la clave) llega aquí: si algo falla, se le dice qué para poder arreglarlo.
     try {
       if (req.method === "GET" && ruta === "/api/sync/whatsapp") return await eventosWhatsapp(env);
+      if (req.method === "GET" && ruta === "/api/sync/whatsapp/config")
+        return json({ kapsoClave: env.WA_KAPSO_CLAVE_TPV?.trim() ?? "", numeroId: env.WA_NUMERO_ID?.trim() ?? "" });
       if (req.method === "POST" && ruta === "/api/sync/whatsapp") return await borrarEventosWhatsapp(req, env);
       if (req.method === "GET" && ruta === "/api/sync/reservas") return await pendientesDeImportar(env);
       if (req.method === "POST" && ruta === "/api/sync") return await sincronizar(req, env);

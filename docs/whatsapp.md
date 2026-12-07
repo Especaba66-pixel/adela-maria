@@ -175,7 +175,14 @@ Si el número del centro ya está conectado en **Kapso** (app.kapso.ai, estado *
 recibir por Kapso en vez de hablar directamente con Meta. Kapso usa los mismos mensajes y plantillas de Meta: solo
 cambian la clave y el webhook. Sustituye los pasos C2 y C3, y el webhook de la tanda B.
 
-### K1. Clave de la API de Kapso (va solo al TPV)
+### K1. Clave de la API de Kapso (sin tocar el TPV)
+
+**Forma recomendada, sin conectarse al TPV:** guarda la clave de Kapso en **GitHub → Settings → Secrets → Actions**
+con el nombre `WHATSAPP_KAPSO_CLAVE` y lanza **Actions → Reservas → Run workflow**. El servicio de reservas la guarda
+(junto con el ID del número, que va en `.github/workflows/reservas.yml`) y el TPV la coge al sincronizar, en memoria,
+sin escribirla en disco. Si el TPV aún no tiene esta versión, la recibe con la actualización de esa noche (3:30).
+
+Lo de abajo (escribirla en el `.env` del TPV) sigue valiendo y, si está, tiene preferencia.
 
 1. En Kapso → **API keys** → crea una clave (nombre «adela-tpv») y **cópiala**. No la pegues en ningún chat.
 2. En Kapso → **Números de teléfono**, copia el **ID del número de teléfono** del número del centro (una tira de

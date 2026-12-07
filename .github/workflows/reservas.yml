@@ -47,6 +47,10 @@ jobs:
           WHATSAPP_SECRETO_APP: ${{ secrets.WHATSAPP_SECRETO_APP }}
           WHATSAPP_TOKEN_VERIFICACION: ${{ secrets.WHATSAPP_TOKEN_VERIFICACION }}
           WHATSAPP_CLAVE_WEBHOOK_KAPSO: ${{ secrets.WHATSAPP_CLAVE_WEBHOOK_KAPSO }}
+          # Kapso para el TPV: lo coge del servicio al sincronizar (no hace falta tocar su .env).
+          WHATSAPP_KAPSO_CLAVE: ${{ secrets.WHATSAPP_KAPSO_CLAVE }}
+          # El ID del número no es secreto (sale en Kapso → Números de teléfono).
+          WHATSAPP_NUMERO_ID: "1416274191565529"
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$RESERVAS_CLAVE" ]; then
             echo "::warning::Faltan los secretos de Cloudflare: el servicio de reservas no se publica todavía (ver docs/reservas-internet.md)."

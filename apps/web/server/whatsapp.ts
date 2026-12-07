@@ -29,8 +29,16 @@ import { avisar } from "./notificaciones";
  * Dos formas de conectar: directamente con Meta (WHATSAPP_TOKEN) o a través de Kapso (WHATSAPP_KAPSO_CLAVE), que habla
  * con Meta por nosotros con los mismos mensajes. Con Kapso, la dirección por defecto es la suya.
  */
-const claveKapso = () => process.env.WHATSAPP_KAPSO_CLAVE?.trim() || "";
-export const apiWhatsapp = () => Boolean((process.env.WHATSAPP_TOKEN || claveKapso()) && process.env.WHATSAPP_NUMERO_ID);
+// Lo del .env manda; si no está, se usa lo que da el servicio de reservas al sincronizar (solo en memoria, nunca en disco).
+const remota = globalThis as typeof globalThis & { __whatsappRemoto?: { kapsoClave: string; numeroId: string } };
+export function fijarWhatsappRemoto(c: { kapsoClave?: unknown; numeroId?: unknown }) {
+  const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  remota.__whatsappRemoto = { kapsoClave: texto(c.kapsoClave), numeroId: texto(c.numeroId) };
+}
+export const whatsappEnEnv = () => Boolean(process.env.WHATSAPP_TOKEN?.trim() || process.env.WHATSAPP_KAPSO_CLAVE?.trim());
+const claveKapso = () => process.env.WHATSAPP_KAPSO_CLAVE?.trim() || (process.env.WHATSAPP_TOKEN ? "" : remota.__whatsappRemoto?.kapsoClave ?? "");
+const numeroId = () => process.env.WHATSAPP_NUMERO_ID?.trim() || remota.__whatsappRemoto?.numeroId || "";
+export const apiWhatsapp = () => Boolean((process.env.WHATSAPP_TOKEN || claveKapso()) && numeroId());
 const urlApi = () =>
   (process.env.WHATSAPP_API_URL || (claveKapso() ? "https://api.kapso.ai/meta/whatsapp/v24.0" : "https://graph.facebook.com/v23.0")).replace(/\/+$/, "");
 const cabecerasApi = (): Record<string, string> =>
@@ -39,7 +47,7 @@ const cabecerasApi = (): Record<string, string> =>
 /** Llama a Meta para enviar un mensaje. Devuelve el identificador del mensaje (wamid) o el motivo del fallo. */
 export async function llamarMeta(cuerpo: unknown): Promise<{ ok: true; waId: string } | { ok: false; error: string }> {
   try {
-    const r = await fetch(`${urlApi()}/${process.env.WHATSAPP_NUMERO_ID}/messages`, {
+    const r = await fetch(`${urlApi()}/${numeroId()}/messages`, {
       method: "POST",
       headers: cabecerasApi(),
       body: JSON.stringify(cuerpo),
